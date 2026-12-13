@@ -1,4 +1,4 @@
-from aiogram.client.session.aiohttp import AiohttpSession
+
 import asyncio, os, sqlite3
 from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, F
@@ -143,7 +143,8 @@ async def approve(m: Message):
     await m.answer("OK")
 
 async def main():
-    await dp.start_pollingBot(BOT_TOKEN, session=AiohttpSession(proxy="http://proxy.server:3128"))
+        await dp.start_polling(Bot(BOT_TOKEN))
+
 
 
 asyncio.run(main())
