@@ -143,8 +143,4 @@ async def approve(m: Message):
     await m.answer("OK")
 
 async def main():
-        await dp.start_polling(Bot(BOT_TOKEN))
-
-
-
-asyncio.run(main())
+        await 
