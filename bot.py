@@ -182,6 +182,7 @@ async def step_photo(msg: Message, state: FSMContext):
             d["gender"],
             d["region"],
             d["country"],
+            
             d["goal"],
             msg.photo[-1].file_id,
         ),
