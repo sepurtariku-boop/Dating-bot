@@ -144,3 +144,88 @@ async def approve(m: Message):
 
 async def main():
         await 
+async def show_profile(msg: Message, viewer_id: int):
+    lang = get_lang(viewer_id)
+    row = db.execute(
+        "SELECT id, name, age, gender, region, country, goal, photo "
+        "FROM users WHERE id != ? ORDER BY RANDOM() LIMIT 1",
+        (viewer_id,),
+    ).fetchone()
+    if not row:
+        return await msg.answer(TEXTS[lang]["empty"])
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[
+            InlineKeyboardButton(text=TEXTS[lang]["like"], callback_data=f"like:{row[0]}"),
+            InlineKeyboardButton(text=TEXTS[lang]["next"], callback_data="next"),
+        ]]
+    )
+    await msg.answer_photo(
+        row[7],
+        caption=f"{row[1]}, {row[2]} ({row[3]})\n📍 {row[4]} - {row[5]}\n🎯 {row[6]}",
+        reply_markup=kb,
+    )
+
+
+@dp.message(Command("browse"))
+async def cmd_browse(msg: Message):
+    await show_profile(msg, msg.from_user.id)
+
+
+@dp.callback_query(F.data == "next")
+async def cb_next(cb: CallbackQuery):
+    await cb.answer()
+    await show_profile(cb.message, cb.from_user.id)
+
+
+@dp.callback_query(F.data.startswith("like:"))
+async def cb_like(cb: CallbackQuery):
+    lang = get_lang(cb.from_user.id)
+    target_id = int(cb.data.split(":")[1])
+    db.execute("INSERT OR IGNORE INTO likes VALUES (?, ?)", (cb.from_user.id, target_id))
+    db.commit()
+    if db.execute("SELECT 1 FROM likes WHERE a=? AND b=?", (target_id, cb.from_user.id)).fetchone():
+        await cb.message.answer(TEXTS[lang]["match"])
+        await cb.bot.send_message(target_id, TEXTS[get_lang(target_id)]["match"])
+    else:
+        await cb.answer(TEXTS[lang]["liked"], show_alert=True)
+
+
+@dp.message(Command("vip"))
+async def cmd_vip(msg: Message, state: FSMContext):
+    lang = get_lang(msg.from_user.id)
+    await msg.answer(TEXTS[lang]["vip"])
+    await state.set_state(Form.receipt)
+
+
+@dp.message(Form.receipt, F.photo)
+async def step_receipt(msg: Message, state: FSMContext):
+    lang = get_lang(msg.from_user.id)
+    await state.clear()
+    await msg.bot.send_photo(
+        ADMIN_ID,
+        msg.photo[-1].file_id,
+        caption=f"Kaffaltii VIP: /approve {msg.from_user.id} 30",
+    )
+    await msg.answer(TEXTS[lang]["vip_sent"])
+
+
+@dp.message(Command("approve"))
+async def cmd_approve(msg: Message):
+    if msg.from_user.id != ADMIN_ID:
+        return
+    parts = (msg.text or "").split()
+    if len(parts) < 3:
+        return await msg.answer("Akkasitti barreessi: /approve USER_ID 30")
+    uid, days = int(parts[1]), int(parts[2])
+    db.execute("UPDATE users SET vip = strftime('%s','now') + ? * 86400 WHERE id = ?", (days, uid))
+    db.commit()
+    await msg.answer(f"VIP guyyaa {days} fayyadamaa {uid} tiif banameera.")
+    await msg.bot.send_message(uid, TEXTS[get_lang(uid)]["vip_ok"].format(days=days))
+
+
+async def main():
+    await dp.start_polling(Bot(BOT_TOKEN))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
